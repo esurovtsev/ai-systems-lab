@@ -19,7 +19,7 @@ Treat this skill directory as `<compiler-dir>`. Resolve:
 
 The shared runtime, server configuration, environment, authentication, and dependencies are prepared separately. Do not inspect or expose `.env`, authentication tokens, stored OAuth credentials, or configuration values.
 
-Generated wrappers belong under `<runtime-dir>/servers/`. Each generated model-facing skill belongs under `<opencode-dir>/skills/<server-skill-name>/` and contains only `SKILL.md`.
+Generated wrappers belong under `<runtime-dir>/servers/`. Each generated model-facing skill belongs under `<opencode-dir>/skills/<server-skill-name>/` and contains `SKILL.md` plus the executable `run-python` launcher.
 
 ## Conversational compilation flow
 
@@ -108,55 +108,36 @@ Read the newly generated dedicated `SKILL.md` before declaring success. Review i
 - It encourages one self-contained orchestration program when appropriate.
 - It permits multiple calls, loops, pagination, branching, retries, parsing, filtering, sorting, deduplication, joins, and aggregation.
 - It tells the agent to reuse one connection session for related calls.
-- It uses proper multiline Python for non-trivial or async orchestration and reserves `python -c` for trivial statements.
+- It requires a temporary physical `.py` file for every MCP orchestration, including small exploratory probes.
+- It tells the agent to execute that file with `<skill-dir>/run-python`, edit and rerun the same file when iterating, and remove it when complete.
+- It prohibits `python -c`, nested Python command substitutions, and multiline Python embedded in shell commands for MCP orchestration.
 
-**Task-semantics quality**
+**Reasoning freedom**
 
-- Explicit user-defined terms, classifications, categories, inclusion or exclusion rules, filters, matching rules, and success criteria are authoritative for the task and are not replaced by external or platform-specific definitions.
-- Required fields are derived from the user's stated criterion; the skill does not demand extra metadata solely because an alternative semantic definition would use it.
-- The skill does not permit declaring a task impossible when available fields are sufficient to evaluate the user's explicit criterion; additional data is sought only when that criterion itself requires unavailable information.
-
-Treat failure of any task-semantics requirement above as a generated-skill quality defect.
+- It tells the agent to follow the user's explicit requirements without adding a special semantic framework.
+- It does not mandate probing, grounding, response-contract discovery, representative sampling, field-sufficiency checkpoints, or a fixed problem-solving order.
+- It permits optional exploration as well as proceeding directly or combining exploration with the final program.
 
 **Runtime path quality**
 
-- No machine-specific absolute project checkout path is embedded in the generated skill.
-- The project root supplied as OpenCode's working directory is the single documented stable anchor.
-- Runtime root and Python import root resolve deterministically to `<project-root>/.opencode/mcp-as-code`.
-- Python executable resolves deterministically to `<project-root>/.opencode/mcp-as-code/.venv/bin/python3`.
-- The `.opencode/mcp-as-code` path cannot be shortened to `mcp-as-code`, relocated, searched for, or reconstructed from another anchor.
-- Execution and import examples use the same documented project-root-relative contract.
-- Moving or cloning the repository to another checkout root does not require regenerating the dedicated skill solely because its absolute path changed.
-- Standard external absolute executable paths are not rejected merely for being outside the project; this check concerns compiler-machine checkout paths.
+- No machine-specific absolute path is embedded in generated reusable files.
+- The generated skill directs the agent only to the `run-python` launcher beside the loaded `SKILL.md`.
+- The launcher resolves its own physical directory, then the runtime at `../../mcp-as-code`, then `.venv/bin/python3`.
+- The launcher verifies that the resolved Python executable exists and is executable, with a concise error containing the resolved path.
+- The launcher supplies the runtime as the child Python import root and preserves the caller's working directory.
+- Generated orchestration code imports runtime and wrapper modules directly without calculating paths or modifying `sys.path`.
+- Generated orchestration examples include those direct runtime and wrapper imports.
+- Moving or installing the skill and its associated runtime together does not require regenerating the dedicated skill solely because their absolute paths changed.
 
 **Context and data flow**
 
-- Intermediate raw MCP responses remain in Python for deterministic processing.
-- Only compact results or evidence are returned when model reasoning is needed.
-- It distinguishes deterministic Python work from semantic model judgment.
-- It explains in-memory processing as the normal choice for ephemeral data.
+- It gives a short preference for processing large MCP responses inside orchestration code and returning or persisting only task-needed information.
+- That context-efficiency preference does not impose sampling limits, probe budgets, response-shape checkpoints, or a discovery sequence.
+- It allows the agent to inspect responses or samples when useful but neither requires nor prohibits probing.
 - It presents `output_file` as persistence/artifact support, not mandatory transport.
-- It tells orchestration programs to serialize structured artifacts safely and validate them locally before reporting success.
+- It tells orchestration programs to serialize requested structured artifacts safely and validate them locally.
 - For JSON, it discourages manually appended escaped newlines and shell quoting tricks.
-- It permits direct use of a sufficient documented output contract without unnecessary probing.
-- It explicitly prohibits assuming undocumented response fields from prior knowledge, service familiarity, naming conventions, common API patterns, or guesses.
-- When a required response contract is undocumented, it requires discovery from an actual generated-wrapper result using one compact bounded grounding probe inside Python.
-- The grounding probe starts from the user's task and returns only relevant top-level type/count, path presence, types, nullability, nested structure, pagination evidence, and deliberately selected bounded representative values that add useful runtime format or semantic grounding.
-- Text containing JSON is parsed inside Python, including any generic recovery, before a new compact representation is constructed; the original text is not printed.
-- Relevant numbers, booleans, and null may be preserved directly. Strings are limited to 64 characters, with longer values represented by a bounded prefix plus explicit truncation and original-length metadata.
-- The default is one representative value per relevant path; at most two are allowed only when the task genuinely depends on variation. Arrays report count and at most one bounded transformed element by default, or two under that same variation rule.
-- Nested expansion is limited to two container levels; deeper required leaves are represented as dotted paths rather than by recursively serializing parent objects.
-- The complete rendered probe has a 1,200-character hard ceiling and normally targets hundreds of characters or low hundreds of tokens. Required structure and pagination evidence take priority over representative values when reducing output.
-- Full raw responses, complete or partial raw records, representative full records, raw prefixes such as `result[:N]`, unbounded values, arbitrary irrelevant fields, and untransformed nested data remain prohibited.
-- Representative values are explicitly described as examples rather than a universal domain contract or exhaustive value set; they cannot override user-defined classification, filtering, matching, or success rules.
-- Semantic-value inspection beyond bounded grounding remains separate and permits only the smallest relevant values when the user task genuinely requires model interpretation.
-- Raw intermediate MCP data remains inside Python, and equivalent grounding probes are not repeated unnecessarily.
-- Bounded grounding uses the generated wrapper API, authoritative runtime paths, and shared MCP connection without falling back to direct service clients, command-line tools, outer MCP tools, or OpenCode storage.
-- It prefers one program and connection when practical but permits one small separate probe when response shape and runtime form must be learned before field-specific orchestration can be written correctly.
-- Response-shape guidance contains no server-specific fields or assumptions.
-- A sufficiently validated artifact is not reread wholesale into model context merely to reconfirm it.
-
-Treat failure of any response-shape requirement above as a generated-skill quality defect.
+- Response guidance contains no server-specific fields or assumptions.
 
 **API fidelity**
 
@@ -174,7 +155,7 @@ Treat failure of any response-shape requirement above as a generated-skill quali
 
 - Normal use does not require inspecting wrappers, runtime code, configuration, authentication, or secrets.
 - The skill contains no capabilities unrelated to the selected tools.
-- The dedicated skill directory contains only `SKILL.md`.
+- The dedicated skill directory contains only `SKILL.md` and executable `run-python`.
 - No server-specific taxonomy has entered the generic compiler.
 - Generic Runtime, Orchestration, artifact, and API-contract instructions are not duplicated.
 
@@ -188,11 +169,15 @@ Verify without running a business workflow:
 
 - the generator-reported wrapper count equals the confirmed tool count;
 - wrapper filenames match the exact selection plus `__init__.py`;
-- the dedicated skill directory contains only `SKILL.md`;
+- the dedicated skill directory contains only `SKILL.md` and executable `run-python`;
 - its Selected API contains exactly the confirmed tools;
 - runtime files remain under `<runtime-dir>`;
-- from the project-root working directory, the generated Runtime section resolves runtime root and Python import root to `<runtime-dir>` and Python executable to `<python>`;
-- those resolved paths exist, the Python executable is executable, no machine-specific checkout path is embedded, and no alternate runtime path is suggested;
+- `run-python` self-resolves the existing runtime and executable, fails deterministically when the executable is unavailable, supplies the runtime import root, and preserves caller cwd;
+- every MCP orchestration and exploratory probe uses a temporary physical `.py` file executed with `<skill-dir>/run-python`, reuses that file for iteration, and removes it when complete;
+- no generated MCP orchestration guidance uses `python -c`, nested Python command substitutions, or multiline Python embedded in shell commands;
+- a temporary validation program run through the launcher can import `runtime.connection` and one generated wrapper module, and is removed afterward;
+- generated `SKILL.md` contains no instruction for the agent to calculate runtime, Python executable, import-root, or `sys.path` values;
+- no machine-specific checkout path is embedded and no alternate runtime path is suggested;
 - generated instructions contain no secrets;
 - `opencode debug skill` run from the project can discover the generated skill.
 

@@ -9,57 +9,44 @@ Selected API: 13 tools from `github-mcp-server`.
 
 ## Runtime
 
-OpenCode for this experiment is launched with the project root as its working directory. Treat that working directory as `<project-root>` for the entire orchestration; it is the single authoritative path anchor.
-
-- Runtime root: `<project-root>/.opencode/mcp-as-code`
-- Python executable: `<project-root>/.opencode/mcp-as-code/.venv/bin/python3`
-- Python import root: `<project-root>/.opencode/mcp-as-code`
-
-Resolve these values only from `<project-root>`. Preserve the `.opencode/mcp-as-code` components exactly: never shorten the runtime to `mcp-as-code`, relocate it, search for alternatives, or reconstruct it from the script or skill location. Run orchestration commands from `<project-root>`.
-
-Execute orchestration programs from `<project-root>` with the documented Python executable:
+Use the `run-python` launcher beside the currently loaded `SKILL.md` for every MCP orchestration, including a small exploratory probe:
 
 ```bash
-.opencode/mcp-as-code/.venv/bin/python3 orchestration.py
+"<skill-dir>/run-python" "<temporary-orchestration-file>.py"
 ```
 
-Derive the documented Python import root from the same anchor:
+If iteration is needed, edit the same file and run it again. Remove the temporary orchestration file when the task is complete. Do not use `python -c`, nested Python command substitutions, or multiline Python embedded in shell commands for MCP orchestration.
 
-```python
-import sys
-from pathlib import Path
-
-project_root = Path.cwd()
-runtime_root = project_root / ".opencode" / "mcp-as-code"
-sys.path.insert(0, str(runtime_root))
-
-from runtime.connection import connect
-from servers.github_mcp_server.<tool> import <tool>
-```
+The launcher resolves the runtime, Python executable, and module import path internally. Do not calculate or modify those installation paths in orchestration programs. Import the runtime and generated wrappers directly as shown below.
 
 Wrappers are async. Their common first `session` argument and final `output_file: str | None = None` argument are omitted from the API below.
 
 ## Orchestration
 
-Use the wrappers as a composable Python API. For multi-call or data-processing tasks, prefer one self-contained orchestration program when practical:
+Use the wrappers as a composable Python API and follow the user's explicit requirements.
 
 - Open one `connect("github-mcp-server")` session and reuse it for related calls.
-- Combine wrappers with loops, pagination, branching, reasonable retries, parsing, filtering, sorting, deduplication, joins, aggregation, local data structures, and available Python libraries.
-- User-defined task semantics are authoritative. When the user explicitly defines a term, classification, category, inclusion or exclusion rule, filter, match, or success criterion, apply that definition exactly for the task; do not replace it with platform or domain conventions, prior knowledge, or a preferred alternative interpretation.
-- Determine required data from the user's stated criterion. If available fields are sufficient, proceed without demanding extra metadata or declaring the task impossible merely because another definition would require more. Seek additional data or report insufficiency only when the user's criterion itself requires unavailable information.
-- Keep raw intermediate MCP responses inside Python for deterministic work. Return only compact results or evidence needed for semantic interpretation, classification, judgment, explanation, or comparison.
-- Use response structure documented by the Selected API directly; do not probe merely to reconfirm a sufficient authoritative output contract.
-- Never assume undocumented response fields from prior knowledge, service familiarity, naming conventions, common API patterns, or guesses. When field-level access is required but not documented by the Selected API, first establish it from an actual wrapper result using one compact bounded grounding probe inside Python.
-- A bounded grounding probe starts from the user's task: identify the fields and semantics the final orchestration actually requires, parse any JSON text inside Python, and construct a new compact representation. Return the top-level type and count plus only task-relevant path presence, field types, observed nullability, required nested structure, and pagination metadata. Supplement that structure with deliberately selected representative values only when they add useful runtime format or semantic grounding beyond the type. Do not return unrelated fields merely because they exist.
-- Bound representative values deterministically. Preserve relevant numbers, booleans, and null directly. Preserve strings up to 64 characters; for longer strings return at most the first 64 characters together with explicit truncation and original-character-count metadata, never the complete value. Default to one representative value per relevant field path. Use at most two only when the user's task genuinely depends on observed variation. For arrays, report the count and include at most one bounded transformed element by default, or two only under that same variation rule. Expand at most two nested container levels; represent deeper required leaves as dotted paths rather than recursively serializing their parent objects.
-- Keep the complete rendered grounding result at or below 1,200 characters and normally target hundreds of characters or low hundreds of tokens. If the budget would be exceeded, retain required structure and pagination evidence first, shorten formatting, then omit the least useful representative values; never satisfy the limit by slicing raw or serialized output. Representative values are examples of observed runtime form, not a complete domain contract or exhaustive value set. Do not derive universal categories or override the user's classifications, filters, or other explicit rules from a sample.
-- Never expose raw response text, full or partial raw records, representative full records, arbitrary raw prefixes, unbounded values, or untransformed nested data. Prohibited techniques include `print(result)`, `print(result[:N])`, `repr(result)`, `pprint(raw_response)`, returning a raw record, `json.dumps(full_record)`, and equivalents. The probe must print or return only the newly constructed bounded representation, normally in one small call, and must not repeat an equivalent probe unnecessarily.
-- Semantic-value inspection beyond this bounded grounding probe remains a separate operation: return the smallest relevant values only when the user task genuinely requires model interpretation of content, such as meaning, wording, sentiment, or an undocumented textual convention.
-- Run bounded grounding only through this generated wrapper API using the authoritative runtime paths and shared MCP connection; never substitute direct service or network APIs, command-line clients, outer MCP tools, or OpenCode storage. Prefer one program and connection when the response can be handled generically; a small separate grounding probe before field-specific orchestration is appropriate when correctness requires learning the shape and runtime form first.
-- Without `output_file`, wrappers return MCP content joined as text for in-memory processing. Use `output_file` only for durable artifacts, cross-execution reuse, explicit user deliverables, or responses too unwieldy to return normally; it writes full text and returns a compact receipt.
-- Use `python -c` only for genuinely trivial statements. Run non-trivial or async orchestration as a proper multiline Python program; do not compress compound statements such as `async def`, `def`, loops, or `try` into semicolon-separated one-liners. Keep shell quoting and escaping simple.
+- Combine wrappers with normal Python control flow, data structures, processing, and available libraries.
+- Follow the Runtime section's file-based execution rule for every MCP orchestration and exploratory probe.
+- Without `output_file`, wrappers return MCP content joined as text. Use `output_file` for durable artifacts, cross-execution reuse, explicit deliverables, or responses too unwieldy to return normally; it writes the complete text and returns a compact receipt.
 
-Compact relevant evidence may be returned whenever model reasoning is required; keeping raw intermediates in Python is not a prohibition on semantic use of MCP data.
+```python
+import asyncio
+
+from runtime.connection import connect
+from servers.github_mcp_server.<tool> import <tool>
+
+async def main():
+    async with connect("github-mcp-server") as session:
+        result = await <tool>(session, <arguments>)
+        # Process, combine, return, or persist the result as the task requires.
+
+asyncio.run(main())
+```
+
+Choose the orchestration approach that fits the task. You may inspect a response, run a small exploratory program, make a reasonable response-shape assumption, combine exploration and processing, or proceed directly to the final orchestration; no probing or discovery workflow is required.
+
+When practical, process large MCP responses inside the orchestration program and return or persist only the information needed for the user's task rather than unnecessarily sending large raw payloads through model context.
 
 For structured artifacts, serialize once, write the exact serialized text, and validate the parse plus relevant deterministic invariants—such as top-level type, count, or required fields—in the same orchestration before reporting success. For JSON, do not manually append escaped newline sequences—a trailing newline is not required—and do not use shell quoting tricks merely to add one:
 
@@ -70,13 +57,13 @@ with path.open(encoding="utf-8") as handle:
     json.load(handle)
 ```
 
-After sufficient same-program validation, return compact status; do not reread the whole artifact into model context merely to reconfirm existence or validity. Read it only when the user requests inspection, semantic reasoning needs selected contents, or validation cannot reasonably happen in the producing program.
+After local validation, return the result or compact status requested by the user.
 
 ## API contract
 
 The Selected API is authoritative. Do not inspect wrapper source, wrapper directories, `runtime/connection.py`, `servers.json`, `.env`, authentication, or the virtual environment merely to learn invocation details. Missing metadata is a compiler-quality problem.
 
-`?` marks optional inputs. Types, enums, defaults, and constraints come from live MCP input schemas. Do not invent unpublished response fields. Confirm write or destructive operations unless the request already authorizes them.
+`?` marks optional inputs. Types, enums, defaults, and constraints come from live MCP input schemas. Confirm write or destructive operations unless the request already authorizes them.
 
 ## Selected API (13 tools)
 

@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+launcher_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+package_root="$(cd -- "$launcher_dir/../.." && pwd -P)"
+runtime_root="$package_root/mcp-as-code"
+python="$runtime_root/.venv/bin/python3"
+
+if [[ ! -f "$python" || ! -x "$python" ]]; then
+    printf 'run-python: Python executable not found or not executable: %s\n' "$python" >&2
+    exit 1
+fi
+
+if [[ $# -lt 1 ]]; then
+    printf 'run-python: expected a Python file\n' >&2
+    exit 2
+fi
+
+export PYTHONPATH="$runtime_root"
+exec "$python" "$@"
