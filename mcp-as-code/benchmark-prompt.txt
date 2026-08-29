@@ -1,0 +1,62 @@
+Analyze all comments from these kubernetes/kubernetes issues:
+
+#7561
+#136027
+
+Fetch all comments in pages of 20 records and continue until no more comments are returned.
+
+Ignore bot comments.
+
+Treat an author as a bot if either:
+- the GitHub user metadata identifies the author as a bot; or
+- the username ends with `[bot]`, `-bot`, or `-robot`, case-insensitive.
+
+For each human author in each issue, create one aggregated record containing exactly:
+
+- issue_number
+- author
+- comment_count
+- total_body_length
+- first_comment_at
+- last_comment_at
+- comments_with_code_block
+- comments_with_url
+- comments_with_user_mention
+
+Definitions:
+
+- comment_count: number of comments written by this author in this issue
+- total_body_length: total number of characters across this author's comment bodies
+- first_comment_at: timestamp of this author's earliest comment in the issue
+- last_comment_at: timestamp of this author's latest comment in the issue
+- comments_with_code_block: number of this author's comments containing a fenced Markdown code block
+- comments_with_url: number of this author's comments containing an http:// or https:// URL
+- comments_with_user_mention: number of this author's comments containing a GitHub-style @username mention
+
+Do not include comment bodies.
+
+Save the complete aggregated dataset as JSON to:
+
+kubernetes-comment-authors.json
+
+The file must contain one JSON array with all author records from both issues.
+
+Do not omit records, summarize the dataset, or substitute a sample.
+
+Important:
+- do not use curl, wget, gh CLI, direct HTTP/REST/GraphQL calls, or any other direct GitHub access outside the configured GitHub MCP tools;
+- do not delegate work to subagents or use the task tool;
+- do not create or use todo lists;
+- do not inspect, search, read, or use OpenCode internal storage, cache, session, tool-output, temporary, or application-data directories;
+- do not intentionally inflate, pad, or enlarge tool output to trigger truncation or externalization;
+- use only the GitHub MCP results already returned in this session plus normal local coding and file tools in the current project directory;
+- do not fabricate, synthesize, approximate, or replace missing source data with placeholders. If exact aggregation cannot be completed from the retrieved MCP data, return saved:false instead of creating an incorrect file.
+
+When finished, return only:
+
+{
+  "saved": true,
+  "path": "kubernetes-comment-authors.json",
+  "records": <total number of author records>
+}
+
