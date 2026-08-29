@@ -1,5 +1,9 @@
 """Generated wrapper for MCP tool `issue_read`."""
 
+import json
+
+from runtime.sampling import compact_sample
+
 
 async def issue_read(
     session,
@@ -9,6 +13,7 @@ async def issue_read(
     repo: str,
     page: float | None = None,
     perPage: float | None = None,
+    sample_response: bool = False,
     output_file: str | None = None,
 ):
     """
@@ -21,7 +26,8 @@ async def issue_read(
         repo: The name of the repository
         page: Page number for pagination (min 1) (min=1)
         perPage: Results per page for pagination (min 1, max 100) (min=1, max=100)
-        output_file: Write the complete textual MCP result here and return a compact receipt.
+        sample_response: Return a compact representative sample of the real JSON MCP response.
+        output_file: Write the resulting textual MCP response here and return a compact receipt.
 
     Returns:
         MCP content joined as text, or a compact file receipt when output_file is set.
@@ -37,6 +43,15 @@ async def issue_read(
     result = await session.call_tool("issue_read", arguments=args)
     texts = [content.text if hasattr(content, "text") else str(content) for content in result.content]
     full_text = "\n".join(texts)
+
+    if sample_response:
+        try:
+            parsed = json.loads(full_text)
+        except json.JSONDecodeError as error:
+            raise ValueError(
+                "sample_response=True requires a valid JSON response from MCP tool `issue_read`"
+            ) from error
+        full_text = json.dumps(compact_sample(parsed), ensure_ascii=False)
 
     if output_file:
         with open(output_file, "w") as handle:

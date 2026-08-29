@@ -1,5 +1,9 @@
 """Generated wrapper for MCP tool `list_commits`."""
 
+import json
+
+from runtime.sampling import compact_sample
+
 
 async def list_commits(
     session,
@@ -13,6 +17,7 @@ async def list_commits(
     sha: str | None = None,
     since: str | None = None,
     until: str | None = None,
+    sample_response: bool = False,
     output_file: str | None = None,
 ):
     """
@@ -31,7 +36,8 @@ async def list_commits(
         sha: Commit SHA, branch or tag name to list commits of. If not provided, uses the default branch of the repository. If a commit SHA is provided, will list commits up to that SHA.
         since: Only commits after this date will be returned (ISO 8601 format: YYYY-MM-DDTHH:MM:SSZ or YYYY-MM-DD)
         until: Only commits before this date will be returned (ISO 8601 format: YYYY-MM-DDTHH:MM:SSZ or YYYY-MM-DD)
-        output_file: Write the complete textual MCP result here and return a compact receipt.
+        sample_response: Return a compact representative sample of the real JSON MCP response.
+        output_file: Write the resulting textual MCP response here and return a compact receipt.
 
     Returns:
         MCP content joined as text, or a compact file receipt when output_file is set.
@@ -51,6 +57,15 @@ async def list_commits(
     result = await session.call_tool("list_commits", arguments=args)
     texts = [content.text if hasattr(content, "text") else str(content) for content in result.content]
     full_text = "\n".join(texts)
+
+    if sample_response:
+        try:
+            parsed = json.loads(full_text)
+        except json.JSONDecodeError as error:
+            raise ValueError(
+                "sample_response=True requires a valid JSON response from MCP tool `list_commits`"
+            ) from error
+        full_text = json.dumps(compact_sample(parsed), ensure_ascii=False)
 
     if output_file:
         with open(output_file, "w") as handle:

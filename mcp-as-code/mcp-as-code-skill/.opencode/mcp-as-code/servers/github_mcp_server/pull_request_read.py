@@ -1,5 +1,9 @@
 """Generated wrapper for MCP tool `pull_request_read`."""
 
+import json
+
+from runtime.sampling import compact_sample
+
 
 async def pull_request_read(
     session,
@@ -10,6 +14,7 @@ async def pull_request_read(
     after: str | None = None,
     page: float | None = None,
     perPage: float | None = None,
+    sample_response: bool = False,
     output_file: str | None = None,
 ):
     """
@@ -23,7 +28,8 @@ async def pull_request_read(
         after: Cursor for pagination, used only by the get_review_comments method. Pass the endCursor from the previous page's PageInfo to fetch the next page.
         page: Page number for pagination (min 1) (min=1)
         perPage: Results per page for pagination (min 1, max 100) (min=1, max=100)
-        output_file: Write the complete textual MCP result here and return a compact receipt.
+        sample_response: Return a compact representative sample of the real JSON MCP response.
+        output_file: Write the resulting textual MCP response here and return a compact receipt.
 
     Returns:
         MCP content joined as text, or a compact file receipt when output_file is set.
@@ -40,6 +46,15 @@ async def pull_request_read(
     result = await session.call_tool("pull_request_read", arguments=args)
     texts = [content.text if hasattr(content, "text") else str(content) for content in result.content]
     full_text = "\n".join(texts)
+
+    if sample_response:
+        try:
+            parsed = json.loads(full_text)
+        except json.JSONDecodeError as error:
+            raise ValueError(
+                "sample_response=True requires a valid JSON response from MCP tool `pull_request_read`"
+            ) from error
+        full_text = json.dumps(compact_sample(parsed), ensure_ascii=False)
 
     if output_file:
         with open(output_file, "w") as handle:

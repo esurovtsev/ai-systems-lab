@@ -134,13 +134,19 @@ Read the newly generated dedicated `SKILL.md` before declaring success. Review i
 - It gives a short preference for processing large MCP responses inside orchestration code and returning or persisting only task-needed information.
 - That context-efficiency preference does not impose sampling limits, probe budgets, response-shape checkpoints, or a discovery sequence.
 - It allows the agent to inspect responses or samples when useful but neither requires nor prohibits probing.
+- It documents `sample_response=True` as optional post-processing of a real JSON MCP response for shape or representative-value inspection.
+- It states that sampling preserves every dictionary key, retains the first element of each list, truncates long strings, and does not change MCP request arguments or pagination.
+- It tells the agent to use the normal full response when the data itself is needed and does not make sampling mandatory.
 - It presents `output_file` as persistence/artifact support, not mandatory transport.
+- It keeps `sample_response` independent from `output_file`, with output handling applied after the full-or-sampled result is determined.
 - It tells orchestration programs to serialize requested structured artifacts safely and validate them locally.
 - For JSON, it discourages manually appended escaped newlines and shell quoting tricks.
 - Response guidance contains no server-specific fields or assumptions.
 
 **API fidelity**
 
+- Every generated wrapper and generated API signature exposes the common optional `sample_response: bool = False` capability.
+- Every generated wrapper retains the common optional `output_file: str | None = None` capability.
 - Model-facing signatures preserve MCP vocabulary such as `string`, `number`, `integer`, `boolean`, `array`, and `object`.
 - Required/optional markers, enums, defaults, and constraints are preserved.
 - No description contains an incomplete numbered or list fragment.
@@ -156,6 +162,7 @@ Read the newly generated dedicated `SKILL.md` before declaring success. Review i
 - Normal use does not require inspecting wrappers, runtime code, configuration, authentication, or secrets.
 - The skill contains no capabilities unrelated to the selected tools.
 - The dedicated skill directory contains only `SKILL.md` and executable `run-python`.
+- Generic sampling is implemented once in generated shared runtime module `runtime/sampling.py`, not duplicated across wrappers.
 - No server-specific taxonomy has entered the generic compiler.
 - Generic Runtime, Orchestration, artifact, and API-contract instructions are not duplicated.
 
@@ -172,11 +179,16 @@ Verify without running a business workflow:
 - the dedicated skill directory contains only `SKILL.md` and executable `run-python`;
 - its Selected API contains exactly the confirmed tools;
 - runtime files remain under `<runtime-dir>`;
+- `runtime/sampling.py` exactly matches the generator's sampling-runtime source and `compact_sample()` satisfies the documented recursive semantics;
 - `run-python` self-resolves the existing runtime and executable, fails deterministically when the executable is unavailable, supplies the runtime import root, and preserves caller cwd;
 - every MCP orchestration and exploratory probe uses a temporary physical `.py` file executed with `<skill-dir>/run-python`, reuses that file for iteration, and removes it when complete;
 - no generated MCP orchestration guidance uses `python -c`, nested Python command substitutions, or multiline Python embedded in shell commands;
 - a temporary validation program run through the launcher can import `runtime.connection` and one generated wrapper module, and is removed afterward;
 - generated `SKILL.md` contains no instruction for the agent to calculate runtime, Python executable, import-root, or `sys.path` values;
+- every generated wrapper exposes `sample_response: bool = False` and retains `output_file: str | None = None`;
+- sampling occurs only after the complete real MCP response text is obtained, parses JSON, returns valid sampled JSON text, and fails deterministically for non-JSON responses;
+- full and sampled results both pass through the same existing output-file handling;
+- generated guidance documents sampling as optional and does not prescribe a mandatory probe;
 - no machine-specific checkout path is embedded and no alternate runtime path is suggested;
 - generated instructions contain no secrets;
 - `opencode debug skill` run from the project can discover the generated skill.

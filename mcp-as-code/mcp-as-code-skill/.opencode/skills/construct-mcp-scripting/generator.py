@@ -139,6 +139,7 @@ def _compact_signature(tool: Any) -> str:
             rendered += f" = {prop['default']!r}"
         rendered += _constraint_suffix(prop)
         params.append(rendered)
+    params.append("sample_response?: boolean = False")
     return f"{_python_identifier(tool.name)}({', '.join(params)})"
 
 
@@ -184,6 +185,7 @@ def generate_wrapper(tool: Any, server_name: str) -> str:
 
     parameters = ["    session"]
     parameters.extend(_parameter_line(name, value, name in required_names) for name, value in ordered)
+    parameters.append("    sample_response: bool = False")
     parameters.append("    output_file: str | None = None")
 
     argument_lines = ["    args = {}"]
@@ -205,13 +207,18 @@ def generate_wrapper(tool: Any, server_name: str) -> str:
             extra.append(constraints)
         suffix = f" ({'; '.join(extra)})" if extra else ""
         docs.append(f"        {_python_identifier(name)}: {description}{suffix}".rstrip())
-    docs.append("        output_file: Write the complete textual MCP result here and return a compact receipt.")
+    docs.append("        sample_response: Return a compact representative sample of the real JSON MCP response.")
+    docs.append("        output_file: Write the resulting textual MCP response here and return a compact receipt.")
 
     description = "\n    ".join(textwrap.wrap(tool.description or "", width=88))
     parameters_block = ",\n".join(parameters)
     docs_block = "\n".join(docs)
     arguments_block = "\n".join(argument_lines)
     return f'''"""Generated wrapper for MCP tool `{tool.name}`."""
+
+import json
+
+from runtime.sampling import compact_sample
 
 
 async def {_python_identifier(tool.name)}(
@@ -231,6 +238,15 @@ async def {_python_identifier(tool.name)}(
     result = await session.call_tool("{tool.name}", arguments=args)
     texts = [content.text if hasattr(content, "text") else str(content) for content in result.content]
     full_text = "\\n".join(texts)
+
+    if sample_response:
+        try:
+            parsed = json.loads(full_text)
+        except json.JSONDecodeError as error:
+            raise ValueError(
+                "sample_response=True requires a valid JSON response from MCP tool `{tool.name}`"
+            ) from error
+        full_text = json.dumps(compact_sample(parsed), ensure_ascii=False)
 
     if output_file:
         with open(output_file, "w") as handle:
@@ -486,7 +502,7 @@ If iteration is needed, edit the same file and run it again. Remove the temporar
 
 The launcher resolves the runtime, Python executable, and module import path internally. Do not calculate or modify those installation paths in orchestration programs. Import the runtime and generated wrappers directly as shown below.
 
-Wrappers are async. Their common first `session` argument and final `output_file: str | None = None` argument are omitted from the API below.
+Wrappers are async. Their common first `session` argument and final `output_file: str | None = None` argument are omitted from the API below. The common `sample_response` option is shown in every API signature.
 
 ## Orchestration
 
@@ -495,7 +511,8 @@ Use the wrappers as a composable Python API and follow the user's explicit requi
 - Open one `connect("{server_name}")` session and reuse it for related calls.
 - Combine wrappers with normal Python control flow, data structures, processing, and available libraries.
 - Follow the Runtime section's file-based execution rule for every MCP orchestration and exploratory probe.
-- Without `output_file`, wrappers return MCP content joined as text. Use `output_file` for durable artifacts, cross-execution reuse, explicit deliverables, or responses too unwieldy to return normally; it writes the complete text and returns a compact receipt.
+- Use `sample_response=True` when inspecting only the real response shape or representative values. It performs the real MCP call, preserves every dictionary field, retains the first element of each list, and truncates long strings. Use the normal full response when the data itself is needed; sampling is optional, not a required probe.
+- Without `output_file`, wrappers return the resulting full or sampled MCP text. Use `output_file` for durable artifacts, cross-execution reuse, explicit deliverables, or responses too unwieldy to return normally; it writes that same resulting text and returns a compact receipt.
 
 ```python
 import asyncio
@@ -563,6 +580,35 @@ exec "$python" "$@"
 '''
 
 
+def generate_sampling_runtime() -> str:
+    return '''"""Generic compact sampling for structured MCP responses."""
+
+
+def compact_sample(value, max_string_length=120):
+    if isinstance(value, dict):
+        return {
+            key: compact_sample(item, max_string_length)
+            for key, item in value.items()
+        }
+
+    if isinstance(value, list):
+        return (
+            [compact_sample(value[0], max_string_length)]
+            if value
+            else []
+        )
+
+    if isinstance(value, str):
+        return (
+            value
+            if len(value) <= max_string_length
+            else value[:max_string_length] + "…"
+        )
+
+    return value
+'''
+
+
 def write_generated_capability(
     server_name: str,
     selected: list[Any],
@@ -572,6 +618,10 @@ def write_generated_capability(
     package_dir = SERVERS_DIR / package
     skill_name, skill_text = generate_skill(server_name, selected, routing_description)
     skill_dir = SKILLS_DIR / skill_name
+
+    runtime_package_dir = RUNTIME_DIR / "runtime"
+    runtime_package_dir.mkdir(parents=True, exist_ok=True)
+    (runtime_package_dir / "sampling.py").write_text(generate_sampling_runtime())
 
     if package_dir.exists():
         shutil.rmtree(package_dir)

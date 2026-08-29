@@ -1,5 +1,9 @@
 """Generated wrapper for MCP tool `get_file_contents`."""
 
+import json
+
+from runtime.sampling import compact_sample
+
 
 async def get_file_contents(
     session,
@@ -9,6 +13,7 @@ async def get_file_contents(
     path: str = '/',
     ref: str | None = None,
     sha: str | None = None,
+    sample_response: bool = False,
     output_file: str | None = None,
 ):
     """
@@ -21,7 +26,8 @@ async def get_file_contents(
         path: Path to file/directory
         ref: Accepts optional git refs such as `refs/tags/{tag}`, `refs/heads/{branch}` or `refs/pull/{pr_number}/head`
         sha: Accepts optional commit SHA. If specified, it will be used instead of ref
-        output_file: Write the complete textual MCP result here and return a compact receipt.
+        sample_response: Return a compact representative sample of the real JSON MCP response.
+        output_file: Write the resulting textual MCP response here and return a compact receipt.
 
     Returns:
         MCP content joined as text, or a compact file receipt when output_file is set.
@@ -37,6 +43,15 @@ async def get_file_contents(
     result = await session.call_tool("get_file_contents", arguments=args)
     texts = [content.text if hasattr(content, "text") else str(content) for content in result.content]
     full_text = "\n".join(texts)
+
+    if sample_response:
+        try:
+            parsed = json.loads(full_text)
+        except json.JSONDecodeError as error:
+            raise ValueError(
+                "sample_response=True requires a valid JSON response from MCP tool `get_file_contents`"
+            ) from error
+        full_text = json.dumps(compact_sample(parsed), ensure_ascii=False)
 
     if output_file:
         with open(output_file, "w") as handle:
