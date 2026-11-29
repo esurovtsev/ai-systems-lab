@@ -4,6 +4,12 @@ This experiment is based on the main idea from [Why LLM Agents Break on Real Dat
 
 To study this problem, we test different ways for an agent to access and process the same data. This helps us see where the data is processed, how much of it enters the model context, and whether the full task is completed correctly. The goal is to compare different system designs, not the intelligence of the model.
 
+## Videos
+
+1. [Why AI Agents Break on Real Data](https://youtu.be/vlkxTIUxruY) — See what happens when an agent receives large tool responses through standard MCP.
+2. [Fixing AI Agents on Real Data with Code Mode](https://youtu.be/y8QUqnwXVzo) — See how OpenCode processes MCP data in code and sends a smaller result to the model.
+3. [MCP as Code: A Better Way for AI Agents to Process Real Data](https://youtu.be/aIStzjK6HUI) — See how an agent uses Python to process and save MCP data outside the model context.
+
 ## The Experiment
 
 The experiment gives the agent a task based on a large public dataset. The agent must fetch the full dataset through MCP, one page at a time, select useful data, filter records by clear rules, make calculations, and save a structured result. The full prompt is available in [benchmark-prompt.txt](./benchmark-prompt.txt).
